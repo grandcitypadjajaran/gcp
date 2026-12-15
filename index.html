@@ -188,8 +188,8 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
   <div class="eyebrow">06 / Investor relations</div>
   <h2>Explore a partnership with GCP Nagreg.</h2>
   <p>For investors, developers, strategic partners, retail operators and hospitality groups: request the project presentation and arrange a discussion with the project team.</p>
-  <a class="btn gold" href="mailto:grandcitypadjajaran@gmail.com">Request an Investor Discussion ↗</a>
-  <div class="contactbox" id="investorContactBox"><b>Investor Relations</b><br><a class="investor-email-link" href="mailto:grandcitypadjajaran@gmail.com" aria-label="Email Grand City Padjajaran Investor Relations">grandcitypadjajaran@gmail.com</a><br><a class="btn gold investor-email-button" href="mailto:grandcitypadjajaran@gmail.com">Email Investor Relations ↗</a><br><span>Send your investor enquiry or request the project presentation by email.</span></div>
+  <a class="btn gold" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=grandcitypadjajaran@gmail.com" target="_blank" rel="noopener noreferrer">Request an Investor Discussion ↗</a>
+  <div class="contactbox" id="investorContactBox"><b>Investor Relations</b><br><a class="investor-email-link" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=grandcitypadjajaran@gmail.com" target="_blank" rel="noopener noreferrer" aria-label="Email Grand City Padjajaran Investor Relations">grandcitypadjajaran@gmail.com</a><br><a class="btn gold investor-email-button" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=grandcitypadjajaran@gmail.com" target="_blank" rel="noopener noreferrer">Email Investor Relations ↗</a><br><span>Send your investor enquiry or request the project presentation by email.</span></div>
  </div>
 </section>
 </main>
@@ -252,16 +252,16 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
     if(c.heroTitle!==undefined) document.querySelector('.hero h1').innerHTML=c.heroTitle;
     if(c.heroLead!==undefined) document.querySelector('.hero .lead').textContent=c.heroLead;
     if(c.projectTitle!==undefined) document.querySelector('#project h2').textContent=c.projectTitle;
-    if(c.email){
-      const contactEmail = String(c.email).trim();
-      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail);
-      if(validEmail){
-        document.querySelectorAll('.investor-email-link,.investor-email-button,#contact a[href^="mailto:"]').forEach(a=>{
-          a.setAttribute('href','mailto:'+contactEmail);
-        });
-        const emailLink=document.querySelector('.investor-email-link');
-        if(emailLink) emailLink.textContent=contactEmail;
-      }
+    const contactEmail = String(c.email || original.email).trim();
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail);
+    if(validEmail){
+      document.querySelectorAll('#contact a').forEach(a=>{
+        a.setAttribute('href','https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(contactEmail));
+        a.setAttribute('target','_blank');
+        a.setAttribute('rel','noopener noreferrer');
+      });
+      const emailLink=document.querySelector('.investor-email-link');
+      if(emailLink) emailLink.textContent=contactEmail;
     }
     if(c.accent){document.documentElement.style.setProperty('--gold',c.accent);}
     if(c.heroOverlay){document.documentElement.style.setProperty('--navy',c.heroOverlay);}
