@@ -1,18 +1,61 @@
--- Jalankan di Supabase SQL Editor.
--- Bucket privat khusus file backup website GCP.
-insert into storage.buckets (id, name, public)
-values ('gcp-backups', 'gcp-backups', false)
-on conflict (id) do update set public = false;
 
--- Kebijakan ini mengizinkan akses Storage memakai publishable/anon key
--- hanya pada bucket backup khusus ini. Jangan simpan data rahasia di bucket ini.
-drop policy if exists "GCP website backup upload" on storage.objects;
-drop policy if exists "GCP website backup read" on storage.objects;
+-- =====================================================
+-- GCP NAGREG WEBSITE BACKUP STORAGE
+-- Jalankan melalui Supabase SQL Editor
+-- =====================================================
 
-create policy "GCP website backup upload"
-on storage.objects for insert to anon, authenticated
-with check (bucket_id = 'gcp-backups');
+-- 1. Membuat bucket privat khusus backup website
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('gcp-backups', 'gcp-backups', false)
+ON CONFLICT (id)
+DO UPDATE SET public = false;
 
-create policy "GCP website backup read"
-on storage.objects for select to anon, authenticated
-using (bucket_id = 'gcp-backups');
+
+-- 2. Menghapus policy lama jika sudah ada
+DROP POLICY IF EXISTS "GCP website backup upload"
+ON storage.objects;
+
+DROP POLICY IF EXISTS "GCP website backup read"
+ON storage.objects;
+
+DROP POLICY IF EXISTS "GCP website backup update"
+ON storage.objects;
+
+
+-- 3. Mengizinkan upload file backup
+-- Hanya ke folder website/
+CREATE POLICY "GCP website backup upload"
+ON storage.objects
+FOR INSERT
+TO anon, authenticated
+WITH CHECK (
+    bucket_id = 'gcp-backups'
+    AND name LIKE 'website/%'
+);
+
+
+-- 4. Mengizinkan membaca file backup
+CREATE POLICY "GCP website backup read"
+ON storage.objects
+FOR SELECT
+TO anon, authenticated
+USING (
+    bucket_id = 'gcp-backups'
+    AND name LIKE 'website/%'
+);
+
+
+-- 5. Mengizinkan memperbarui file backup
+-- Diperlukan jika upload menggunakan opsi upsert
+CREATE POLICY "GCP website backup update"
+ON storage.objects
+FOR UPDATE
+TO anon, authenticated
+USING (
+    bucket_id = 'gcp-backups'
+    AND name LIKE 'website/%'
+)
+WITH CHECK (
+    bucket_id = 'gcp-backups'
+    AND name LIKE 'website/%'
+);
