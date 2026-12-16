@@ -211,8 +211,8 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
    <label class="wide">Judul bagian proyek<textarea id="editProjectTitle" rows="2"></textarea></label>
    <label>Warna aksen<input id="editAccent" type="color" value="#d6ad55"></label><label>Warna latar hero<input id="editHeroOverlay" type="color" value="#091a30"></label>
   </div><div class="gcp-actions"><button class="gcp-primary" id="gcpSaveContent" type="button">Simpan Perubahan</button><button class="gcp-secondary" id="gcpResetContent" type="button">Reset Konten</button></div><p class="gcp-help">Perubahan tersimpan di browser ini. Untuk memperbarui website publik bagi semua pengunjung, file hasil perubahan harus diterbitkan kembali ke hosting.</p></section>
-  <section class="gcp-tab-panel" id="gcpTabMedia"><div class="gcp-form-grid"><label>Unggah foto<input id="gcpAdminImages" type="file" accept="image/*" multiple></label><label>Unggah video<input id="gcpAdminVideos" type="file" accept="video/*" multiple></label></div><div class="gcp-actions"><button class="gcp-secondary" id="gcpRefreshMedia" type="button">Muat Ulang Galeri</button></div><div id="gcpAdminMediaList" class="gcp-admin-media-list"></div><p class="gcp-help">Foto/video disimpan di IndexedDB browser ini, bukan di Supabase. Batas praktis mengikuti kapasitas penyimpanan perangkat/browser.</p></section>
-  <section class="gcp-tab-panel" id="gcpTabBackup"><h3>Backup Website</h3><p>Backup lokal dapat diunduh tanpa koneksi Supabase. Supabase hanya digunakan ketika tombol backup cloud ditekan.</p><div class="gcp-actions"><button class="gcp-primary" id="gcpExportBackup" type="button">Download Backup Lokal</button><label class="gcp-import-label">Restore Backup<input id="gcpImportBackup" type="file" accept="application/json,.json"></label></div><div class="gcp-backup-config"><h4>Supabase Backup (opsional)</h4><label>Project URL<input id="gcpSbUrl" type="url" value="https://rlsekkqkthxtfzhvipdd.supabase.co" placeholder="https://YOUR-PROJECT.supabase.co"></label><label>Publishable / anon key<input id="gcpSbKey" type="password" placeholder="Supabase publishable key"></label><label>Nama bucket backup<input id="gcpSbBucket" type="text" value="gcp-backups"></label><div class="gcp-actions"><button class="gcp-primary" id="gcpSupabaseBackup" type="button">Backup ke Supabase</button><button class="gcp-secondary" id="gcpSupabaseRestore" type="button">Restore Backup Terbaru</button></div><p class="gcp-help">Supabase hanya menyimpan file backup website (konten dan galeri). Website tetap berjalan dari penyimpanan lokal browser. Koneksi hanya dibuat saat tombol Backup atau Restore ditekan. Buat bucket privat dan policy Storage terlebih dahulu.</p></div><div class="gcp-status" id="gcpAdminStatus" role="status"></div></section>
+  <section class="gcp-tab-panel" id="gcpTabMedia"><div class="gcp-form-grid"><label>Unggah foto<input id="gcpAdminImages" type="file" accept="image/*" multiple></label><label>Unggah video<input id="gcpAdminVideos" type="file" accept="video/*" multiple></label></div><div class="gcp-actions"><button class="gcp-secondary" id="gcpRefreshMedia" type="button">Muat Ulang Galeri</button></div><div id="gcpAdminMediaList" class="gcp-admin-media-list"></div><p class="gcp-help">Foto/video disimpan di browser sebagai salinan kerja. Gunakan tab Backup → Backup ke Supabase untuk mengirim data, foto, dan video ke penyimpanan cloud.</p></section>
+  <section class="gcp-tab-panel" id="gcpTabBackup"><h3>Backup Website</h3><p>Backup lokal dapat diunduh tanpa koneksi Supabase. Supabase hanya digunakan ketika tombol backup cloud ditekan.</p><div class="gcp-actions"><button class="gcp-primary" id="gcpExportBackup" type="button">Download Backup Lokal</button><label class="gcp-import-label">Restore Backup<input id="gcpImportBackup" type="file" accept="application/json,.json"></label></div><div class="gcp-backup-config"><h4>Supabase Backup Data + Media</h4><label>Project URL<input id="gcpSbUrl" type="url" value="https://rlsekkqkthxtfzhvipdd.supabase.co" placeholder="https://YOUR-PROJECT.supabase.co"></label><label>Publishable / anon key<input id="gcpSbKey" type="password" placeholder="Supabase publishable key"></label><label>Nama bucket backup<input id="gcpSbBucket" type="text" value="gcp-backups"></label><div class="gcp-actions"><button class="gcp-primary" id="gcpSupabaseBackup" type="button">Backup ke Supabase</button><button class="gcp-secondary" id="gcpSupabaseRestore" type="button">Restore Backup Terbaru</button></div><p class="gcp-help">Supabase menyimpan file backup data serta file foto/video di bucket Storage. Login Admin dan website tetap berjalan lokal; koneksi cloud hanya dilakukan saat tombol Backup atau Restore ditekan. Buat bucket dan Storage policy yang sesuai terlebih dahulu.</p></div><div class="gcp-status" id="gcpAdminStatus" role="status"></div></section>
   <div class="gcp-dash-footer"><span>Admin session aktif di browser ini.</span><button class="gcp-secondary" id="gcpLogout" type="button">Keluar Admin</button></div>
  </div>
 </div>
@@ -287,27 +287,51 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
   async function backupSupabase(){
     const c=saveSbConfig();
     if(!c.url||!c.key||!c.bucket){status('Isi Project URL, publishable/anon key, dan bucket terlebih dahulu.',true);return;}
-    if(!window.GCPBackupSupabase){status('Modul backup Supabase tidak ditemukan. Pastikan supabase_gcp.js diunggah satu folder dengan HTML.',true);return;}
-    status('Mempersiapkan backup website…');
+    if(!window.GCPBackupSupabase){status('Modul backup Supabase tidak ditemukan. Pastikan supabase_gcp.js satu folder dengan HTML.',true);return;}
+    status('Mengunggah data, foto, dan video ke Supabase…');
     try{
-      const backup=await buildBackup();
+      const localMedia=await allMedia();
+      const cloudMedia=[];
+      for(let i=0;i<localMedia.length;i++){
+        const item=localMedia[i];
+        const safeName=String(item.name||'media').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100);
+        const path='media/'+Date.now()+'-'+i+'-'+safeName;
+        status('Mengunggah media '+(i+1)+'/'+localMedia.length+': '+safeName);
+        await window.GCPBackupSupabase.uploadMedia({url:c.url,key:c.key,bucket:c.bucket,path,blob:item.blob,type:item.type||'application/octet-stream'});
+        cloudMedia.push({name:item.name,type:item.type,kind:item.kind,path});
+      }
+      const backup={format:'GCP_SUPABASE_BACKUP',version:2,createdAt:new Date().toISOString(),content:getContent(),media:cloudMedia};
       const filename='gcp-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
       await window.GCPBackupSupabase.upload({url:c.url,key:c.key,bucket:c.bucket,filename,backup});
-      status('Backup website berhasil disimpan ke Supabase: '+c.bucket+'/'+filename);
+      status('Backup berhasil: data '+(Object.keys(backup.content||{}).length)+' bagian, '+cloudMedia.length+' file media (foto/video) tersimpan di Supabase.');
     }catch(e){status(e.message||'Backup Supabase gagal.',true);}
   }
   async function restoreLatestSupabase(){
     const c=saveSbConfig();
     if(!c.url||!c.key||!c.bucket){status('Isi Project URL, publishable/anon key, dan bucket terlebih dahulu.',true);return;}
-    if(!window.GCPBackupSupabase){status('Modul backup Supabase tidak ditemukan. Pastikan supabase_gcp.js diunggah satu folder dengan HTML.',true);return;}
-    if(!confirm('Restore akan mengganti konten dan media lokal dengan backup terbaru dari Supabase. Lanjutkan?'))return;
-    status('Mencari backup terbaru di Supabase…');
+    if(!window.GCPBackupSupabase){status('Modul backup Supabase tidak ditemukan. Pastikan supabase_gcp.js satu folder dengan HTML.',true);return;}
+    if(!confirm('Restore akan mengganti konten dan galeri lokal dengan backup terbaru dari Supabase. Lanjutkan?'))return;
+    status('Mengambil backup terbaru dari Supabase…');
     try{
       const backup=await window.GCPBackupSupabase.downloadLatest({url:c.url,key:c.key,bucket:c.bucket});
-      const blob=new Blob([JSON.stringify(backup)],{type:'application/json'});
-      const file=new File([blob],'gcp-cloud-restore.json',{type:'application/json'});
-      await importBackup(file);
-      status('Restore dari backup Supabase berhasil.');
+      if(backup.format==='GCP_SUPABASE_BACKUP'){
+        const restored=[];
+        for(let i=0;i<backup.media.length;i++){
+          const item=backup.media[i];
+          status('Mengunduh media '+(i+1)+'/'+backup.media.length+': '+(item.name||'file'));
+          const blob=await window.GCPBackupSupabase.downloadMedia({url:c.url,key:c.key,bucket:c.bucket,path:item.path});
+          restored.push({name:item.name,type:item.type,kind:item.kind,blob});
+        }
+        localStorage.setItem(CONTENT_KEY,JSON.stringify(backup.content||{}));
+        const existing=await allMedia();
+        for(const item of existing) await deleteMedia(item.id);
+        for(const item of restored) await addMedia(item.blob,item.kind==='video'?'video':'image');
+        applyContent();fillEditor();await renderAdminMedia();await renderPublicMedia();
+      }else if(backup.format==='GCP_LOCAL_BACKUP'){
+        const blob=new Blob([JSON.stringify(backup)],{type:'application/json'});
+        await importBackup(new File([blob],'gcp-cloud-restore.json',{type:'application/json'}));
+      }else throw new Error('Format backup Supabase tidak dikenali.');
+      status('Restore berhasil. Data dan '+backup.media.length+' file media telah dipulihkan ke browser ini.');
     }catch(e){status(e.message||'Restore dari Supabase gagal.',true);}
   }
   $('gcpAdminLaunch').addEventListener('click',()=>{if(adminSession){fillEditor();openModal('gcpAdminModal');renderAdminMedia().catch(e=>status('Galeri gagal dimuat: '+(e.message||e),true));}else{openModal('gcpLoginModal');setTimeout(()=>$('gcpUsername').focus(),50);}});
