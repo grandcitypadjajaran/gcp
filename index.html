@@ -177,8 +177,8 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
   <div class="upload-panel">
    <div class="upload-head"><div><h3>AREA DEVELOPMENT PLAN.</h3><p>Official project photos and videos.</p></div><span class="eyebrow">PROJECT MEDIA</span></div>
    <div id="gcpPublicMedia" class="preview-grid" aria-live="polite"></div>
-   <div id="gcpMediaEmpty" class="preview-empty">Project media will appear here when added by the website administrator.</div>
-   <p class="media-local-note">Media added in this standalone version is stored in this browser. To publish it for every visitor, export the updated website/media and redeploy the files to your website hosting.</p>
+   <div id="gcpMediaEmpty" class="preview-empty" hidden></div>
+   <p class="media-local-note">Project photos and videos are included with the website files and are displayed publicly. No Admin login or Supabase connection is required to view this gallery.</p>
   </div>
  </div>
 </section>
@@ -305,29 +305,35 @@ window.GCP_GALLERY_CONFIG = {
   function galleryPublicUrl(item){ return item.public_url || item.url || ''; }
 
   async function renderPublicMedia(){
+    // Public AREA DEVELOPMENT PLAN gallery: static website assets, no API/Supabase dependency.
     const wrap=$('gcpPublicMedia'), empty=$('gcpMediaEmpty');
     if(!wrap) return;
-    try {
-      const result=await galleryRequest('/api/media');
-      const list=result.items || [];
-      wrap.innerHTML='';
-      list.forEach(item=>{
-        const card=document.createElement('article');
-        card.className='preview-item';
-        const url=galleryPublicUrl(item);
-        const media=document.createElement(item.kind==='video'?'video':'img');
-        media.src=url;
-        if(item.kind==='video'){media.controls=true;media.preload='metadata';media.playsInline=true;}
-        else {media.alt=item.name || 'GCP project media';media.loading='lazy';}
-        const name=document.createElement('div');
-        name.className='preview-name';name.textContent=item.name || '';
-        card.append(media,name);wrap.append(card);
-      });
-      if(empty) empty.hidden=list.length>0;
-    } catch(err) {
-      if(empty){empty.hidden=false;empty.textContent='Galeri belum dapat dimuat. Periksa koneksi backend.';}
-      console.error('GCP public gallery:',err);
-    }
+    const mediaItems=[
+      {kind:'image',src:'./gcp-project-media/TYPE-350-250.jpeg',name:'TYPE 350/250 · Tanah 350 m² · Bangunan 250 m²'},
+      {kind:'image',src:'./gcp-project-media/TYPE-CENDANA-100-80.jpeg',name:'TYPE CENDANA 100/80 · Tanah 100 m² · Bangunan 80 m²'},
+      {kind:'image',src:'./gcp-project-media/TYPE-PRABU-350-250.jpeg',name:'TYPE PRABU 350/250 · Tampak Belakang'},
+      {kind:'image',src:'./gcp-project-media/TYPE-PADJAJARAN-HILL-150-120.jpeg',name:'TYPE PADJAJARAN HILL 150/120 · Tampak Belakang'},
+      {kind:'video',src:'./gcp-project-media/Grand-City-Padjajaran.mp4',name:'Grand City Padjajaran · Video 1'},
+      {kind:'video',src:'./gcp-project-media/Grand-City-Padjajaran-2.mp4',name:'Grand City Padjajaran · Video 2'},
+      {kind:'video',src:'./gcp-project-media/GCP.mp4',name:'Grand City Padjajaran · Video 3'},
+      {kind:'video',src:'./gcp-project-media/GCP-2.mp4',name:'Grand City Padjajaran · Video 4'}
+    ];
+    wrap.replaceChildren();
+    mediaItems.forEach(item=>{
+      const card=document.createElement('article');
+      card.className='preview-item';
+      const media=document.createElement(item.kind==='video'?'video':'img');
+      media.src=item.src;
+      if(item.kind==='video'){
+        media.controls=true; media.preload='metadata'; media.playsInline=true;
+      }else{
+        media.alt=item.name; media.loading='lazy';
+      }
+      const name=document.createElement('div');
+      name.className='preview-name'; name.textContent=item.name;
+      card.append(media,name); wrap.append(card);
+    });
+    if(empty) empty.hidden=true;
   }
 
   async function renderAdminMedia(){
