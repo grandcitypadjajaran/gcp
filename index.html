@@ -229,7 +229,7 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
 <!-- GCP Gallery: public configuration only. Only the public publishable key belongs here. -->
 <script>
 window.GCP_GALLERY_CONFIG = {
-  apiBase: "https://YOUR-PYTHONANYWHERE-USERNAME.pythonanywhere.com",
+  apiBase: "https://grandcitypadjajaran.pythonanywhere.com",
   supabaseUrl: "https://rlsekkgkthxtfzhvipdd.supabase.co",
   supabaseAnonKey: "PASTE_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE"
 };
@@ -292,7 +292,7 @@ window.GCP_GALLERY_CONFIG = {
 
   function galleryToken(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
   async function galleryRequest(path, options={}) {
-    if(!API_BASE || API_BASE.includes('YOUR-PYTHONANYWHERE-USERNAME')) {
+    if(!API_BASE) {
       throw new Error('Alamat backend PythonAnywhere belum diatur pada GCP_GALLERY_CONFIG.');
     }
     const headers = new Headers(options.headers || {});
