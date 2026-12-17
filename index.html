@@ -211,7 +211,7 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
    <label class="wide">Judul bagian proyek<textarea id="editProjectTitle" rows="2"></textarea></label>
    <label>Warna aksen<input id="editAccent" type="color" value="#d6ad55"></label><label>Warna latar hero<input id="editHeroOverlay" type="color" value="#091a30"></label>
   </div><div class="gcp-actions"><button class="gcp-primary" id="gcpSaveContent" type="button">Simpan Perubahan</button><button class="gcp-secondary" id="gcpResetContent" type="button">Reset Konten</button></div><p class="gcp-help">Perubahan tersimpan di browser ini. Untuk memperbarui website publik bagi semua pengunjung, file hasil perubahan harus diterbitkan kembali ke hosting.</p></section>
-  <section class="gcp-tab-panel" id="gcpTabMedia"><div class="gcp-form-grid"><label>Unggah foto<input id="gcpAdminImages" type="file" accept="image/*" multiple></label><label>Unggah video<input id="gcpAdminVideos" type="file" accept="video/*" multiple></label></div><div class="gcp-actions"><button class="gcp-secondary" id="gcpRefreshMedia" type="button">Muat Ulang Galeri</button></div><div id="gcpAdminMediaList" class="gcp-admin-media-list"></div><p class="gcp-help">Foto/video disimpan di browser sebagai salinan kerja. Gunakan tab Backup → Backup ke Supabase untuk mengirim data, foto, dan video ke penyimpanan cloud.</p></section>
+  <section class="gcp-tab-panel" id="gcpTabMedia"><div class="gcp-form-grid"><label>Unggah foto<input id="gcpAdminImages" type="file" accept="image/*" multiple></label><label>Unggah video<input id="gcpAdminVideos" type="file" accept="video/*" multiple></label></div><div class="gcp-actions"><button class="gcp-secondary" id="gcpRefreshMedia" type="button">Muat Ulang Galeri</button></div><div id="gcpAdminMediaList" class="gcp-admin-media-list"></div><p class="gcp-help">Foto dan video diunggah Admin ke Supabase melalui backend PythonAnywhere. Pengunjung dapat melihat galeri publik; perubahan tersinkron otomatis melalui Realtime.</p></section>
   <section class="gcp-tab-panel" id="gcpTabBackup"><h3>Backup Website</h3><p>Backup lokal dapat diunduh tanpa koneksi Supabase. Supabase hanya digunakan ketika tombol backup cloud ditekan.</p><div class="gcp-actions"><button class="gcp-primary" id="gcpExportBackup" type="button">Download Backup Lokal</button><label class="gcp-import-label">Restore Backup<input id="gcpImportBackup" type="file" accept="application/json,.json"></label></div><div class="gcp-backup-config"><h4>Supabase Backup Data + Media</h4><label>Project URL<input id="gcpSbUrl" type="url" value="https://rlsekkqkthxtfzhvipdd.supabase.co" placeholder="https://YOUR-PROJECT.supabase.co"></label><label>Publishable / anon key<input id="gcpSbKey" type="password" placeholder="Supabase publishable key"></label><label>Nama bucket backup<input id="gcpSbBucket" type="text" value="gcp-backups"></label><div class="gcp-actions"><button class="gcp-primary" id="gcpSupabaseBackup" type="button">Backup ke Supabase</button><button class="gcp-secondary" id="gcpSupabaseRestore" type="button">Restore Backup Terbaru</button></div><p class="gcp-help">Supabase menyimpan file backup data serta file foto/video di bucket Storage. Login Admin dan website tetap berjalan lokal; koneksi cloud hanya dilakukan saat tombol Backup atau Restore ditekan. Buat bucket dan Storage policy yang sesuai terlebih dahulu.</p></div><div class="gcp-status" id="gcpAdminStatus" role="status"></div></section>
   <div class="gcp-dash-footer"><span>Admin session aktif di browser ini.</span><button class="gcp-secondary" id="gcpLogout" type="button">Keluar Admin</button></div>
  </div>
@@ -225,11 +225,20 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
 </footer>
 
 <script src="./supabase_gcp.js"></script>
+
+<!-- GCP Gallery: public configuration only. Only the public publishable key belongs here. -->
+<script>
+window.GCP_GALLERY_CONFIG = {
+  apiBase: "https://YOUR-PYTHONANYWHERE-USERNAME.pythonanywhere.com",
+  supabaseUrl: "https://rlsekkgkthxtfzhvipdd.supabase.co",
+  supabaseAnonKey: "PASTE_SUPABASE_PUBLISHABLE_OR_ANON_KEY_HERE"
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 (() => {
   'use strict';
-  const ADMIN_USER = 'Padjajaran';
-  const ADMIN_PASS = 'Padjajaran2026'; // Change before publishing; client-side credentials are not secure.
   const DB_NAME = 'gcp-local-media-v1';
   const STORE = 'media';
   const CONTENT_KEY = 'gcp_site_content_v1';
@@ -274,9 +283,124 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
   function addMedia(file,kind){return new Promise((resolve,reject)=>{const r=txStore('readwrite').add({name:file.name,type:file.type,kind,blob:file,createdAt:Date.now()});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
   function deleteMedia(id){return new Promise((resolve,reject)=>{const r=txStore('readwrite').delete(Number(id));r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
   function blobUrl(blob){return URL.createObjectURL(blob)}
-  async function renderPublicMedia(){const wrap=$('gcpPublicMedia'),empty=$('gcpMediaEmpty');if(!wrap)return;wrap.innerHTML='';const list=await allMedia();list.forEach(item=>{const card=document.createElement('article');card.className='preview-item';const url=blobUrl(item.blob);const media=document.createElement(item.kind==='video'?'video':'img');media.src=url;if(item.kind==='video'){media.controls=true;media.preload='metadata';media.playsInline=true;}else media.alt=item.name;const name=document.createElement('div');name.className='preview-name';name.textContent=item.name;card.append(media,name);wrap.append(card);});empty.hidden=list.length>0;}
-  async function renderAdminMedia(){const wrap=$('gcpAdminMediaList');if(!wrap)return;wrap.innerHTML='';const list=await allMedia();if(!list.length){wrap.textContent='Belum ada media yang diunggah.';return;}list.forEach(item=>{const card=document.createElement('div');card.className='gcp-admin-media-item';const url=blobUrl(item.blob);const media=document.createElement(item.kind==='video'?'video':'img');media.src=url;if(item.kind==='video'){media.controls=true;media.preload='metadata';}else media.alt=item.name;const name=document.createElement('div');name.textContent=item.name;const del=document.createElement('button');del.type='button';del.textContent='Hapus';del.addEventListener('click',async()=>{if(confirm('Hapus media ini dari browser?')){await deleteMedia(item.id);await renderAdminMedia();await renderPublicMedia();}});card.append(media,name,del);wrap.append(card);});}
-  async function uploadFiles(input,kind){const files=Array.from(input.files||[]);if(!files.length)return;for(const file of files){if(file.size>100*1024*1024){status(file.name+' melebihi batas 100 MB dan dilewati.',true);continue;}await addMedia(file,kind);}input.value='';await renderAdminMedia();await renderPublicMedia();status(files.length+' file berhasil disimpan di browser ini.');}
+
+  const GCP_GALLERY = window.GCP_GALLERY_CONFIG || {};
+  const API_BASE = String(GCP_GALLERY.apiBase || '').replace(/\/+$/, '');
+  const TOKEN_KEY = 'gcp_gallery_admin_token_v1';
+  let galleryClient = null;
+  let galleryChannel = null;
+
+  function galleryToken(){ return sessionStorage.getItem(TOKEN_KEY) || ''; }
+  async function galleryRequest(path, options={}) {
+    if(!API_BASE || API_BASE.includes('YOUR-PYTHONANYWHERE-USERNAME')) {
+      throw new Error('Alamat backend PythonAnywhere belum diatur pada GCP_GALLERY_CONFIG.');
+    }
+    const headers = new Headers(options.headers || {});
+    if(galleryToken()) headers.set('Authorization', 'Bearer ' + galleryToken());
+    const response = await fetch(API_BASE + path, {...options, headers});
+    const data = await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error || data.message || ('Permintaan gagal ('+response.status+').'));
+    return data;
+  }
+  function galleryPublicUrl(item){ return item.public_url || item.url || ''; }
+
+  async function renderPublicMedia(){
+    const wrap=$('gcpPublicMedia'), empty=$('gcpMediaEmpty');
+    if(!wrap) return;
+    try {
+      const result=await galleryRequest('/api/media');
+      const list=result.items || [];
+      wrap.innerHTML='';
+      list.forEach(item=>{
+        const card=document.createElement('article');
+        card.className='preview-item';
+        const url=galleryPublicUrl(item);
+        const media=document.createElement(item.kind==='video'?'video':'img');
+        media.src=url;
+        if(item.kind==='video'){media.controls=true;media.preload='metadata';media.playsInline=true;}
+        else {media.alt=item.name || 'GCP project media';media.loading='lazy';}
+        const name=document.createElement('div');
+        name.className='preview-name';name.textContent=item.name || '';
+        card.append(media,name);wrap.append(card);
+      });
+      if(empty) empty.hidden=list.length>0;
+    } catch(err) {
+      if(empty){empty.hidden=false;empty.textContent='Galeri belum dapat dimuat. Periksa koneksi backend.';}
+      console.error('GCP public gallery:',err);
+    }
+  }
+
+  async function renderAdminMedia(){
+    const wrap=$('gcpAdminMediaList'); if(!wrap) return;
+    wrap.innerHTML='Memuat media dari Supabase…';
+    const result=await galleryRequest('/api/media');
+    const list=result.items || [];
+    wrap.innerHTML='';
+    if(!list.length){wrap.textContent='Belum ada media yang diunggah.';return;}
+    list.forEach(item=>{
+      const card=document.createElement('div');card.className='gcp-admin-media-item';
+      const url=galleryPublicUrl(item);
+      const media=document.createElement(item.kind==='video'?'video':'img');
+      media.src=url;
+      if(item.kind==='video'){media.controls=true;media.preload='metadata';}
+      else {media.alt=item.name || '';media.loading='lazy';}
+      const name=document.createElement('div');name.textContent=item.name || '';
+      const del=document.createElement('button');del.type='button';del.textContent='Hapus';
+      del.addEventListener('click',async()=>{
+        if(!confirm('Hapus media ini dari galeri publik?')) return;
+        try{
+          await galleryRequest('/api/admin/media/'+encodeURIComponent(item.id),{method:'DELETE'});
+          await renderAdminMedia();await renderPublicMedia();
+          status('Media berhasil dihapus dari Supabase.');
+        }catch(e){status(e.message || 'Gagal menghapus media.',true);}
+      });
+      card.append(media,name,del);wrap.append(card);
+    });
+  }
+
+  async function uploadFiles(input,kind){
+    const files=Array.from(input.files||[]);
+    if(!files.length)return;
+    for(let i=0;i<files.length;i++){
+      const file=files[i];
+      if(file.size>100*1024*1024){status(file.name+' melebihi batas 100 MB.',true);continue;}
+      const expected=kind==='video'?'video/':'image/';
+      if(!file.type.startsWith(expected)){status(file.name+' bukan file '+kind+'.',true);continue;}
+      const form=new FormData();form.append('file',file);form.append('kind',kind);
+      status('Mengunggah '+(i+1)+'/'+files.length+': '+file.name+'…');
+      await galleryRequest('/api/admin/media',{method:'POST',body:form});
+    }
+    input.value='';
+    await renderAdminMedia();await renderPublicMedia();
+    status(files.length+' file berhasil diunggah ke Supabase.');
+  }
+
+  async function adminLoginToBackend(username,password){
+    return galleryRequest('/api/admin/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username,password})
+    });
+  }
+
+  function startGalleryRealtime(){
+    const url=GCP_GALLERY.supabaseUrl;
+    const key=GCP_GALLERY.supabaseAnonKey;
+    if(!url || !key || key.includes('PASTE_SUPABASE')) {
+      console.warn('Supabase publishable/anon key belum diatur; galeri memakai refresh manual.');
+      return;
+    }
+    if(!window.supabase || !window.supabase.createClient) return;
+    try{
+      galleryClient=window.supabase.createClient(url,key);
+      galleryChannel=galleryClient.channel('gcp-gallery-live')
+        .on('postgres_changes',{event:'*',schema:'public',table:'gallery_media'},()=>{
+          renderPublicMedia();
+          if(adminSession) renderAdminMedia().catch(console.error);
+        })
+        .subscribe();
+    }catch(e){console.error('GCP Realtime:',e);}
+  }
   function dataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob);});}
   function fromDataUrl(url){const [meta,b64]=url.split(',');const mime=(meta.match(/data:(.*?);base64/)||[])[1]||'application/octet-stream';const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:mime});}
   async function buildBackup(){const media=await allMedia();const encoded=[];for(const item of media)encoded.push({name:item.name,type:item.type,kind:item.kind,data:await dataUrl(item.blob)});return {format:'GCP_LOCAL_BACKUP',version:1,createdAt:new Date().toISOString(),content:getContent(),media:encoded};}
@@ -335,7 +459,22 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
     }catch(e){status(e.message||'Restore dari Supabase gagal.',true);}
   }
   $('gcpAdminLaunch').addEventListener('click',()=>{if(adminSession){fillEditor();openModal('gcpAdminModal');renderAdminMedia().catch(e=>status('Galeri gagal dimuat: '+(e.message||e),true));}else{openModal('gcpLoginModal');setTimeout(()=>$('gcpUsername').focus(),50);}});
-  $('gcpLoginForm').addEventListener('submit',e=>{e.preventDefault();const user=$('gcpUsername').value.trim();const pass=$('gcpPassword').value;if(user.toLocaleLowerCase()===ADMIN_USER.toLocaleLowerCase()&&pass===ADMIN_PASS){adminSession=true;$('gcpLoginError').textContent='';$('gcpPassword').value='';closeModal('gcpLoginModal');fillEditor();openModal('gcpAdminModal');renderAdminMedia().catch(err=>status('Galeri gagal dimuat: '+(err.message||err),true));}else{$('gcpLoginError').textContent='Username atau password tidak sesuai. Periksa kembali lalu coba lagi.';$('gcpPassword').value='';$('gcpPassword').focus();}});
+  $('gcpLoginForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const user=$('gcpUsername').value.trim(), pass=$('gcpPassword').value;
+    const submit=e.submitter || $('gcpLoginForm').querySelector('button[type="submit"]');
+    if(submit)submit.disabled=true;
+    try{
+      const result=await adminLoginToBackend(user,pass);
+      sessionStorage.setItem(TOKEN_KEY,result.token);
+      adminSession=true;$('gcpLoginError').textContent='';$('gcpPassword').value='';
+      closeModal('gcpLoginModal');fillEditor();openModal('gcpAdminModal');
+      await renderAdminMedia();status('Login Admin berhasil. Galeri terhubung ke Supabase.');
+    }catch(err){
+      $('gcpLoginError').textContent=err.message || 'Username atau password tidak sesuai.';
+      $('gcpPassword').value='';$('gcpPassword').focus();
+    }finally{if(submit)submit.disabled=false;}
+  });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const active=document.querySelector('.gcp-modal.open');if(active)closeModal(active.id);}});
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
   document.querySelectorAll('.gcp-modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id)}));
@@ -349,10 +488,10 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
   $('gcpImportBackup').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(confirm('Restore akan mengganti konten dan media lokal yang tersimpan. Lanjutkan?'))await importBackup(f);}catch(err){status(err.message||'Restore gagal.',true);}e.target.value='';});
   $('gcpSupabaseBackup').addEventListener('click',backupSupabase);
   $('gcpSupabaseRestore').addEventListener('click',restoreLatestSupabase);
-  $('gcpLogout').addEventListener('click',()=>{adminSession=false;$('gcpUsername').value='';$('gcpPassword').value='';closeModal('gcpAdminModal');});
+  $('gcpLogout').addEventListener('click',()=>{adminSession=false;sessionStorage.removeItem(TOKEN_KEY);$('gcpUsername').value='';$('gcpPassword').value='';closeModal('gcpAdminModal');});
   try{const cfg=JSON.parse(localStorage.getItem(SB_CONFIG_KEY)||'{}');$('gcpSbUrl').value=cfg.url||'';$('gcpSbKey').value=cfg.key||'';$('gcpSbBucket').value=cfg.bucket||'gcp-backups';}catch{}
   applyContent();
-  openDB().then(renderPublicMedia).catch(()=>{const e=$('gcpMediaEmpty');if(e)e.textContent='Browser ini tidak mendukung penyimpanan media lokal. Coba browser terbaru.';});
+  openDB().catch(()=>{}); renderPublicMedia(); startGalleryRealtime();
 })();
 </script>
 <!-- Independent Admin launcher fallback: keeps the login button responsive even if
