@@ -50,7 +50,11 @@ footer{background:#061426;color:#b9c6d2;padding:32px 0;font-size:11px}.foot{disp
 .upload-box small{display:block;color:#718096;font-size:11px;margin-top:8px}
 .preview-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
 .preview-item{position:relative;border-radius:13px;overflow:hidden;background:#e9eef2;min-height:130px}
-.preview-item img,.preview-item video{width:100%;height:180px;object-fit:cover;display:block}
+.preview-item img,.preview-item video{width:100%;height:220px;object-fit:contain;background:#071321;display:block}
+.preview-item a.preview-open{display:block;cursor:zoom-in}
+.preview-item a.preview-open:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.preview-item .preview-open-hint{display:block;padding:6px 10px;background:#f5f0e4;color:#725b27;font-size:10px;font-weight:700}
+.preview-item .media-error{padding:14px;background:#fff1f0;color:#9b2c2c;font-size:12px;line-height:1.5}
 .preview-item .preview-name{padding:8px 10px;font-size:11px;color:#344256;overflow-wrap:anywhere;background:#fff}
 .preview-empty{padding:18px;border:1px dashed #cbd5df;border-radius:12px;color:#748295;font-size:12px;text-align:center;margin-top:16px}
 .upload-notice{margin-top:16px;background:#fff8e8;border-left:3px solid var(--gold);padding:13px 15px;border-radius:0 10px 10px 0;color:#725b27;font-size:11px;line-height:1.6}
@@ -305,7 +309,7 @@ window.GCP_GALLERY_CONFIG = {
   function galleryPublicUrl(item){ return item.public_url || item.url || ''; }
 
   async function renderPublicMedia(){
-    // Public AREA DEVELOPMENT PLAN gallery: static website assets, no API/Supabase dependency.
+    // Public AREA DEVELOPMENT PLAN: static assets served from the same GitHub Pages folder.
     const wrap=$('gcpPublicMedia'), empty=$('gcpMediaEmpty');
     if(!wrap) return;
     const mediaItems=[
@@ -319,21 +323,48 @@ window.GCP_GALLERY_CONFIG = {
       {kind:'video',src:'./gcp-project-media/GCP-2.mp4',name:'Grand City Padjajaran · Video 4'}
     ];
     wrap.replaceChildren();
+    if(empty) empty.hidden=true;
     mediaItems.forEach(item=>{
       const card=document.createElement('article');
       card.className='preview-item';
-      const media=document.createElement(item.kind==='video'?'video':'img');
-      media.src=item.src;
-      if(item.kind==='video'){
-        media.controls=true; media.preload='metadata'; media.playsInline=true;
-      }else{
-        media.alt=item.name; media.loading='lazy';
-      }
       const name=document.createElement('div');
       name.className='preview-name'; name.textContent=item.name;
-      card.append(media,name); wrap.append(card);
+      if(item.kind==='image'){
+        const link=document.createElement('a');
+        link.className='preview-open';
+        link.href=item.src;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.setAttribute('aria-label','Buka gambar '+item.name+' dalam ukuran penuh');
+        const media=document.createElement('img');
+        media.src=item.src; media.alt=item.name; media.loading='lazy';
+        media.addEventListener('error',()=>{
+          const err=document.createElement('div');
+          err.className='media-error';
+          err.textContent='Gambar tidak ditemukan. Pastikan folder gcp-project-media ikut diunggah ke repository GitHub.';
+          link.replaceChildren(err);
+        },{once:true});
+        link.append(media);
+        const hint=document.createElement('span');
+        hint.className='preview-open-hint'; hint.textContent='Klik gambar untuk melihat ukuran penuh ↗';
+        card.append(link,hint,name);
+      }else{
+        const media=document.createElement('video');
+        media.controls=true; media.preload='metadata'; media.playsInline=true;
+        media.setAttribute('controlsList','nodownload');
+        const source=document.createElement('source');
+        source.src=item.src; source.type='video/mp4';
+        media.append(source);
+        media.addEventListener('error',()=>{
+          const err=document.createElement('div');
+          err.className='media-error';
+          err.textContent='Video tidak dapat dimuat. Pastikan file MP4 berada di folder gcp-project-media dan nama file sama persis.';
+          card.insertBefore(err,name);
+        },{once:true});
+        card.append(media,name);
+      }
+      wrap.append(card);
     });
-    if(empty) empty.hidden=true;
   }
 
   async function renderAdminMedia(){
